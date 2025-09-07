@@ -1,0 +1,371 @@
+#include <iostream>
+#include <fstream>
+#include <string>
+#include <iomanip>
+#include <ctime>
+#include <vector>
+#include <algorithm>
+#include <cstring>
+#include <cstdlib>
+#include <conio.h>
+using namespace std;
+void waitForKeyPress() {
+​cout << "\nPress any key to continue...";
+​_getch();
+}
+struct Book {
+​int id;
+​char title[50];
+​char author[50];
+​char field[50];
+​int quantity;
+};
+struct Borrower {
+​int bookID;
+​char studentName[50];
+​char borrowDate[11];
+​char returnDate[11];
+};
+const string BOOKS_FILE = "books.dat";
+const string BORROWERS_FILE = "borrowers.dat";
+const string ADMIN_USERNAME = "admin";
+const string ADMIN_PASSWORD = "1234";
+void login();
+void menu();
+void addBook();
+void viewBooks();
+void deleteBook();
+void searchBook();
+void updateBook();
+void borrowBook();
+void viewBorrowedBooks();
+void line();
+void line1();
+bool isValidDate(const string& date);
+int main() {
+​login();
+​return 0;
+}
+void line() {
+​cout << string(50, '-') << endl;}
+void line1() {
+​cout << string(100, '-') << endl;}
+void login() {
+​string username, password;
+​int attempts = 3;
+​while (attempts > 0) {
+​cout << "Admin Login\n";
+​line();
+​cout << "Username: ";
+​cin >> username;
+​cout << "Password: ";
+​cin >> password;
+​if (username == ADMIN_USERNAME && password == ADMIN_PASSWORD) {
+​cout << "Login successful!\n";
+​waitForKeyPress();
+​menu();
+​return;
+​}
+​else {
+​attempts--;
+​cout << "Invalid username or password. Attempts remaining: " << attempts << endl;
+​}​}
+​cout << "Too many failed attempts. Exiting...\n";}
+void menu() {
+​int choice;
+​while (true) {
+​system("cls");
+​cout << "\nLibrary Management System\n";
+​line();
+​cout << "1. Add Book\n";
+​cout << "2. View Books\n";
+​cout << "3. Delete Book\n";
+​cout << "4. Search Book\n";
+​cout << "5. Update Book\n";
+​cout << "6. Borrow Book\n";
+​cout << "7. View Borrowed Books\n";
+​cout << "8. Exit\n";
+​line();
+​cout << "Enter your choice: ";
+​cin >> choice;
+​switch (choice) {
+​case 1: addBook(); break;
+​case 2: viewBooks(); break;
+​case 3: deleteBook(); break;
+​case 4: searchBook(); break;
+​case 5: updateBook(); break;
+​case 6: borrowBook(); break;
+​case 7: viewBorrowedBooks(); break;
+​case 8: cout << "Exiting... Goodbye!\n"; return;
+​default: cout << "Invalid choice. Try again.\n";
+​}​}}
+void addBook() {
+​Book newBook;
+​ofstream outFile;
+​cout << "\nAdd a New Book\n";
+​line();
+​bool idExists;
+​do {
+​do {
+​cout << "Enter Book ID (positive integer): ";
+​cin >> newBook.id;
+​if (cin.fail() || newBook.id <= 0) {
+​cin.clear();
+​cin.ignore(1000, '\n');
+​cout << "Invalid input. Try again.\n";
+​}​} 
+while (newBook.id <= 0);
+​idExists = false;
+​ifstream checkFile(BOOKS_FILE, ios::binary);
+​Book tempBook;
+​while (checkFile.read(reinterpret_cast<char*>(&tempBook), sizeof(tempBook))) {
+​if (tempBook.id == newBook.id) {
+​idExists = true;
+​break;
+​}​}
+​checkFile.close();
+​if (idExists) {
+​cout << "A book with ID " << newBook.id << " already exists. Please choose a different ID.\n";
+​}​}
+while (idExists);
+​cin.ignore();
+​do {
+​cout << "Enter Book Title: ";
+​cin.getline(newBook.title, 50);
+​} while (strlen(newBook.title) == 0);
+​do {
+​cout << "Enter Author Name: ";
+​cin.getline(newBook.author, 50);
+​} while (strlen(newBook.author) == 0);
+​do {
+​cout << "Enter Field Name: ";
+​cin.getline(newBook.field, 50);
+​} while (strlen(newBook.field) == 0);
+​do {
+​cout << "Enter Quantity (positive integer): ";
+​cin >> newBook.quantity;
+​if (cin.fail() || newBook.quantity < 0) {
+​cin.clear();
+​cin.ignore(1000, '\n');
+​cout << "Invalid input. Try again.\n";
+​}
+​} while (newBook.quantity < 0);
+​outFile.open(BOOKS_FILE, ios::binary | ios::app);
+​if (outFile) {
+​outFile.write(reinterpret_cast<char*>(&newBook), sizeof(newBook));
+​outFile.close();
+​cout << "Book added successfully.\n";
+​}
+​else {
+​cout << "Error opening file for writing.\n";
+​}
+​waitForKeyPress();
+}
+void viewBooks() {
+​Book book;
+​vector<Book> books;
+​ifstream inFile;
+​cout << "\nView All Books (Sorted A-Z by Field)\n";
+​line1();
+​inFile.open(BOOKS_FILE, ios::binary);
+​if (inFile) {
+​while (inFile.read(reinterpret_cast<char*>(&book), sizeof(book))) {
+​books.push_back(book);
+​}
+​inFile.close();
+​sort(books.begin(), books.end(), [](const Book& a, const Book& b) {
+​return strcmp(a.field, b.field) < 0;
+​});
+​cout << left << setw(30) << "Field" << setw(10) << "ID" << setw(30) << "Title"
+​<< setw(20) << "Author" << setw(10) << "Quantity\n";
+​line1();
+​for (const auto& b : books) {
+​cout << left << setw(30) << b.field << setw(10) << b.id << setw(30) << b.title
+​<< setw(20) << b.author << setw(10) << b.quantity << endl;
+​}
+​waitForKeyPress();
+​}
+​else {
+​cout << "Error opening file for reading or no books available.\n";
+​}
+​waitForKeyPress();
+} 
+void deleteBook() {
+​int id;
+​Book book;
+​bool found = false;
+​ifstream inFile;
+​ofstream outFile;
+​cout << "\nDelete a Book\n";
+​line();
+​cout << "Enter Book ID to delete: ";
+​cin >> id;
+​inFile.open(BOOKS_FILE, ios::binary);
+​outFile.open("temp.dat", ios::binary);
+​if (inFile && outFile) {
+​while (inFile.read(reinterpret_cast<char*>(&book), sizeof(book))) {
+​if (book.id == id) {
+​found = true;​}
+​else {
+​outFile.write(reinterpret_cast<char*>(&book), sizeof(book));
+​}​}
+​inFile.close();
+​outFile.close();
+​if (found) {
+​remove(BOOKS_FILE.c_str());
+​rename("temp.dat", BOOKS_FILE.c_str());
+​cout << "Book deleted successfully.\n";​}
+​else {
+​cout << "Book not found.\n";
+​}​}
+​else {
+​cout << "Error opening files.\n";
+​}
+​waitForKeyPress();
+}
+void updateBook() {
+​int id;
+​Book book;
+​bool found = false;
+​fstream bookFile;
+​cout << "\nUpdate Book Details\n";
+​line();
+​cout << "Enter Book ID to update: ";
+​cin >> id;
+​bookFile.open(BOOKS_FILE, ios::binary | ios::in | ios::out);
+​if (bookFile) {
+​while (bookFile.read(reinterpret_cast<char*>(&book), sizeof(book))) {
+​if (book.id == id) {
+​found = true;
+​cin.ignore();
+​do {
+​cout << "Enter New Title: ";
+​cin.getline(book.title, 50);
+​} while (strlen(book.title) == 0);
+​do {
+​cout << "Enter New Author: ";
+​cin.getline(book.author, 50);
+​} while (strlen(book.author) == 0);
+​do {
+​cout << "Enter New Field: ";
+​cin.getline(book.field, 50);
+​} while (strlen(book.field) == 0);
+​do {
+​cout << "Enter New Quantity: ";
+​cin >> book.quantity;
+​} while (book.quantity < 0 || cin.fail());
+​bookFile.seekp(-static_cast<int>(sizeof(book)), ios::cur);
+​bookFile.write(reinterpret_cast<char*>(&book), sizeof(book));
+​cout << "Book updated successfully.\n";
+​break;
+​}​}
+​bookFile.close();
+​if (!found) {
+​cout << "Book not found.\n";
+​}​}
+​else {
+​cout << "Error opening file for updating.\n";
+​}
+​waitForKeyPress();
+ } 
+void searchBook() {
+​int id;
+​Book book;
+​bool found = false;
+​ifstream inFile;
+​cout << "\nSearch a Book\n";
+​line();
+​cout << "Enter Book ID to search: ";
+​cin >> id;
+​inFile.open(BOOKS_FILE, ios::binary);
+​if (inFile) {
+​while (inFile.read(reinterpret_cast<char*>(&book), sizeof(book))) {
+​if (book.id == id) {
+​found = true;
+​cout << "\nBook Details\n";
+​line();
+​cout << "ID: " << book.id << endl;
+​cout << "Title: " << book.title << endl;
+​cout << "Author: " << book.author << endl;
+​cout << "Quantity: " << book.quantity << endl;
+​break;
+​}​}
+​inFile.close();
+​if (!found) {
+​cout << "Book not found.\n";
+​}​}
+​else {
+​cout << "Error opening file for reading.\n";​}
+​waitForKeyPress();} 
+void borrowBook() {
+​int bookID;
+​Borrower borrower;
+​Book book;
+​bool found = false;
+​fstream bookFile;
+​ofstream borrowFile;
+​cout << "\nBorrow a Book\n";
+​line();
+​cout << "Enter Book ID: ";
+​cin >> bookID;
+​cin.ignore();
+​bookFile.open(BOOKS_FILE, ios::binary | ios::in | ios::out);
+​if (bookFile) {
+​while (bookFile.read(reinterpret_cast<char*>(&book), sizeof(book))) {
+​if (book.id == bookID && book.quantity > 0) {
+​found = true;
+​book.quantity--;
+​bookFile.seekp(-static_cast<int>(sizeof(book)), ios::cur);
+​bookFile.write(reinterpret_cast<char*>(&book), sizeof(book));
+​do {
+​cout << "Enter Student Name: ";
+​cin.getline(borrower.studentName, 50);
+​} while (strlen(borrower.studentName) == 0);
+​do {
+​cout << "Enter Borrow Date (dd/mm/yyyy): ";
+​cin.getline(borrower.borrowDate, 11);
+​} while (!isValidDate(borrower.borrowDate));
+​do {
+​cout << "Enter Return Date (dd/mm/yyyy): ";
+​cin.getline(borrower.returnDate, 11);
+​} while (!isValidDate(borrower.returnDate));
+​borrower.bookID = bookID;
+​borrowFile.open(BORROWERS_FILE, ios::binary | ios::app);
+​borrowFile.write(reinterpret_cast<char*>(&borrower), sizeof(borrower));
+​borrowFile.close();
+​cout << "Book borrowed successfully. Return by " << borrower.returnDate << ".\n";
+​cout << "Note: Fine of Rs. 500 will be charged for late return.\n";
+​waitForKeyPress(); 
+​break;
+​}​}
+​bookFile.close();
+​if (!found) {
+​cout << "Book not available or ID not found.\n";
+​}​}
+​else {
+​cout << "Error opening book file.\n";​}
+​waitForKeyPress();
+}
+void viewBorrowedBooks() {
+​Borrower borrower;
+​ifstream inFile;
+​cout << "\nView Borrowed Books\n";
+​line();
+​inFile.open(BORROWERS_FILE, ios::binary);
+​if (inFile) {
+​cout << left << setw(10) << "Book ID" << setw(20) << "Student Name"
+​<< setw(15) << "Borrow Date" << setw(15) << "Return Date\n";
+​line();
+​while (inFile.read(reinterpret_cast<char*>(&borrower), sizeof(borrower))) {
+​cout << left << setw(10) << borrower.bookID << setw(20) << borrower.studentName
+​<< setw(15) << borrower.borrowDate << setw(15) << borrower.returnDate << endl;​}
+​inFile.close();​}
+​else {
+​cout << "No borrowed books found or error opening file.\n";​}
+​waitForKeyPress();}
+bool isValidDate(const string& date) {
+​if (date.length() != 10 || date[2] != '/' || date[5] != '/') return false;
+​for (int i = 0; i < date.length(); ++i) {
+​if (i != 2 && i != 5 && !isdigit(date[i])) return false;​}
+​return true;
+}
